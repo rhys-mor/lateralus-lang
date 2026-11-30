@@ -389,13 +389,33 @@ class Query:
 # ---------------------------------------------------------------------------
 
 def _apply_join(left: Collection, clause) -> Collection:
+    # Handle callable (lambda) joins with proper outer‑join semantics
     if isinstance(clause, LambdaJoinClause):
-        result = []
+        result: list[Record] = []
+        matched_right: set[int] = set()
+
         for l in left:
+            matched = False
             for r in clause.right:
                 if clause.condition(l, r):
                     result.append({**l, **r})
+                    matched = True
+                    matched_right.add(id(r))
+            if not matched and clause.kind == "left":
+                # Left outer join – keep left row, pad right side with nulls
+                null_right = {k: None for k in (clause.right[0].keys() if clause.right else [])}
+                result.append({**l, **null_right})
+
+        if clause.kind == "right":
+            # Right outer join – add right rows that never matched
+            null_left = {k: None for k in (left[0].keys() if left else [])}
+            for r in clause.right:
+                if id(r) not in matched_right:
+                    result.append({**null_left, **r})
+
         return result
+
+    # Existing non‑callable join handling
     right = clause.right
     kind = clause.kind
 
