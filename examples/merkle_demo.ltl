@@ -1,0 +1,56 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// LATERALUS — Merkle Tree Demonstration
+// Runnable example pinning root stability, inclusion proofs, and tamper rejection.
+// ═══════════════════════════════════════════════════════════════════════════
+
+import merkle
+
+@test
+fn test_merkle_root_stability() {
+    let leaves = ["alice", "bob", "charlie", "delta"]
+    let tree1 = merkle.build(leaves, merkle.default_hash)
+    let tree2 = merkle.build(leaves, merkle.default_hash)
+    
+    let root1 = tree1[0][0]
+    let root2 = tree2[0][0]
+    
+    assert(root1 == root2)
+    println("Merkle root stable: {root1}")
+}
+
+@test
+fn test_merkle_inclusion_proof() {
+    let leaves = ["block_0", "block_1", "block_2", "block_3"]
+    let tree = merkle.build(leaves, merkle.default_hash)
+    let root = tree[0][0]
+    
+    let index = 2
+    let target = leaves[index]
+    let prf = merkle.proof(leaves, index, merkle.default_hash)
+    
+    let verified = merkle.verify(root, target, prf, index, len(leaves), merkle.default_hash)
+    assert(verified)
+    println("Inclusion proof verified successfully for index {index}")
+}
+
+@test
+fn test_merkle_tamper_rejection() {
+    let leaves = ["tx_alpha", "tx_beta"]
+    let tree = merkle.build(leaves, merkle.default_hash)
+    let root = tree[0][0]
+    
+    let prf = merkle.proof(leaves, 0, merkle.default_hash)
+    
+    // Try to verify with tampered target
+    let verified = merkle.verify(root, "tx_tampered", prf, 0, len(leaves), merkle.default_hash)
+    assert(!verified)
+    println("Tamper correctly rejected!")
+}
+
+fn main() {
+    println("Running Merkle Tree demonstrations...")
+    test_merkle_root_stability()
+    test_merkle_inclusion_proof()
+    test_merkle_tamper_rejection()
+    println("All Merkle demonstrations passed!")
+}

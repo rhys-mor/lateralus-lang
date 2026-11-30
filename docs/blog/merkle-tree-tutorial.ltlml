@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Merkle Tree Construction and Verification in Lateralus</title>
+  <link rel="stylesheet" href="../ltlml.css">
+</head>
+<body>
+  <nav class="ltlml-nav">
+    <span class="nav-brand">LATERALUS</span>
+    <a href="../index.ltlml">Home</a>
+    <a href="../tutorial.ltlml">Tutorial</a>
+    <a href="../cookbook.ltlml">Cookbook</a>
+    <a href="../language-spec.ltlml">Spec</a>
+    <a href="../quick-reference.ltlml">Quick Ref</a>
+    <a href="../architecture.ltlml">Architecture</a>
+  </nav>
+  <div id="ltlml-render" class="ltlml-document"></div>
+  <script id="ltlml-source" type="text/ltlml">
+---
+title: "Merkle Tree Construction and Verification in Lateralus"
+author: bad-antics
+date: 2026-04-21
+abstract: Building RFC 6962 compliant Merkle trees, logarithmic inclusion proofs, root verification, and leaf reconciliation with stdlib.merkle.
+---
+
+# Merkle Tree Construction and Verification in Lateralus
+
+Data integrity and verifiable state reconciliation are fundamental building blocks for secure systems. In this tutorial, we explore how `stdlib.merkle` provides a robust, zero-dependency implementation of binary Merkle trees in Lateralus.
+
+## Domain-Separated Hashing
+
+To prevent second-preimage attacks where an internal node could be confused with a leaf node, we implement RFC 6962 domain separation. Leaves are prefixed with `"L:"` and internal nodes with `"N:"`.
+
+```lateralus
+import merkle
+
+pub fn hash_leaf(hasher, data: str) -> str {
+    return hasher("L:" + data)
+}
+
+pub fn hash_node(hasher, left: str, right: str) -> str {
+    return hasher("N:" + left + right)
+}
+```
+
+## Building Trees and Generating Proofs
+
+Given a list of leaf data items, `build()` constructs the tree layers bottom-up. For odd lengths at any layer, the last node is duplicated or carried forward to ensure a balanced structure.
+
+```lateralus
+let leaves = ["tx1", "tx2", "tx3", "tx4"]
+let tree = merkle.build(leaves, merkle.default_hash)
+let root = tree[0][0]
+```
+
+Inclusion proofs are logarithmic in size:
+
+```lateralus
+let proof = merkle.proof(leaves, 2, merkle.default_hash)
+let valid = merkle.verify(root, "tx3", proof, 2, 4, merkle.default_hash)
+```
+
+## Reconciliation via Diff
+
+When two peers need to synchronize state or detect missing transactions, `diff_leaves` compares leaf sets efficiently.
+
+```lateralus
+let local = ["a", "b", "c"]
+let remote = ["a", "b", "d"]
+let diffs = merkle.diff_leaves(local, remote)
+```
+
+  </script>
+</body>
+</html>

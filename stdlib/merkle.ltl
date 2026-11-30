@@ -12,8 +12,12 @@ import hash
 
 // -- Default hasher -------------------------------------------------
 
+import hash
+
+// -- Default hasher -------------------------------------------------
+
 pub fn default_hash(data: str) -> str {
-    return to_hex64(hash_fnv1a_64(data))
+    return to_hex64(fnv1a_64(data))
 }
 
 pub fn to_hex64(n: int) -> str {
@@ -31,6 +35,118 @@ pub fn to_hex64(n: int) -> str {
 pub fn hash_leaf(hasher, data: str) -> str {
     // Prefix domain-separates leaves from internal nodes (RFC 6962).
     return hasher("L:" + data)
+}
+
+pub fn hash_node(hasher, left: str, right: str) -> str {
+    return hasher("N:" + left + right)
+}
+
+pub fn build(leaves: list, hasher) -> list {
+    if len(leaves) == 0 {
+        return [[""]]
+    }
+    let current = []
+    let i = 0
+    while i < len(leaves) {
+        push(current, hash_leaf(hasher, leaves[i]))
+        i = i + 1
+    }
+    let tree = [current]
+    while len(current) > 1 {
+        let next_level = []
+        let j = 0
+        while j < len(current) {
+            let left = current[j]
+            let right = left
+            if j + 1 < len(current) {
+                right = current[j + 1]
+            }
+            push(next_level, hash_node(hasher, left, right))
+            j = j + 2
+        }
+        current = next_level
+        push(tree, current)
+    }
+    return reverse(tree)
+}
+
+pub fn proof(leaves: list, index: int, hasher) -> list {
+    let tree = build(leaves, hasher)
+    let p = []
+    let level_idx = len(tree) - 1
+    let cur_idx = index
+    while level_idx > 0 {
+        let level = tree[level_idx]
+        let is_right = (cur_idx % 2) == 1
+        let sibling_idx = 0
+        if is_right {
+            sibling_idx = cur_idx - 1
+        } else {
+            sibling_idx = cur_idx + 1
+            if sibling_idx >= len(level) {
+                sibling_idx = cur_idx
+            }
+        }
+        if sibling_idx != cur_idx {
+            push(p, [level[sibling_idx], is_right])
+        }
+        level_idx = level_idx - 1
+        cur_idx = cur_idx / 2
+    }
+    return p
+}
+
+pub fn verify(root: str, target: str, prf: list, index: int, total_leaves: int, hasher) -> bool {
+    let current_hash = hash_leaf(hasher, target)
+    let cur_idx = index
+    let i = 0
+    while i < len(prf) {
+        let entry = prf[i]
+        let sibling = entry[0]
+        let is_right = entry[1]
+        if is_right {
+            current_hash = hash_node(hasher, sibling, current_hash)
+        } else {
+            current_hash = hash_node(hasher, current_hash, sibling)
+        }
+        i = i + 1
+    }
+    return current_hash == root
+}
+
+pub fn diff_leaves(local: list, remote: list) -> list {
+    let diffs = []
+    let i = 0
+    while i < len(local) {
+        let found = false
+        let j = 0
+        while j < len(remote) {
+            if local[i] == remote[j] {
+                found = true
+            }
+            j = j + 1
+        }
+        if !found {
+            push(diffs, ["missing_remote", local[i]])
+        }
+        i = i + 1
+    }
+    let k = 0
+    while k < len(remote) {
+        let found2 = false
+        let l = 0
+        while l < len(local) {
+            if remote[k] == local[l] {
+                found2 = true
+            }
+            l = l + 1
+        }
+        if !found2 {
+            push(diffs, ["missing_local", remote[k]])
+        }
+        k = k + 1
+    }
+    return diffs
 }
 
 pub fn hash_pair(hasher, left: str, right: str) -> str {
